@@ -51,8 +51,15 @@ pushd "$OPENJPEG_SOURCE_DIR"
                 LL_PLATFORM="-A win32"
             fi
 
+            # AVX2 builds: 1 to 2% less decode time on the viewer's texture mix, bit exact
+            # (openjpeg-bench, 2026-12-01). OPENJPEG_NO_AVX2=1 builds for any x64 CPU.
+            arch_opts="/arch:AVX2"
+            if [ -n "${OPENJPEG_NO_AVX2:-}" ]; then
+                arch_opts=""
+            fi
+
             cmake . -G "$AUTOBUILD_WIN_CMAKE_GEN" $LL_PLATFORM -DCMAKE_INSTALL_PREFIX=$stage \
-                    -DCMAKE_C_FLAGS="$LL_BUILD_RELEASE"
+                    -DCMAKE_C_FLAGS="$LL_BUILD_RELEASE $arch_opts"
 
             msbuild.exe \
                 -t:$openjpeg \
@@ -120,6 +127,10 @@ pushd "$OPENJPEG_SOURCE_DIR"
         linux*)
             opts="${TARGET_OPTS:--m$AUTOBUILD_ADDRSIZE $LL_BUILD_RELEASE}"
             plainopts="$(remove_cxxstd $opts)"
+            # AVX2, as on Windows (OPENJPEG_NO_AVX2=1 to build without)
+            if [ -z "${OPENJPEG_NO_AVX2:-}" ] && [ "$(uname -m)" = "x86_64" ]; then
+                plainopts="$plainopts -mavx2"
+            fi
 
             # Handle any deliberate platform targeting
             if [ -z "${TARGET_CPPFLAGS:-}" ]; then
